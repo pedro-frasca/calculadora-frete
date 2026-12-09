@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Calculadora PV Company/Estanfort</title>
     <style>
-        :root { --primary: #000000; --success: #28a745; --danger: #d93025; --bg: #ffffff; --border: #e0e0e0; }
+        :root { --primary: #000000; --success: #28a745; --danger: #d93025; --warning: #f59e0b; --bg: #ffffff; --border: #e0e0e0; }
         
-        * { box-sizing: border-box; } /* CRITICAL: Garante que padding não estoure a largura */
+        * { box-sizing: border-box; }
 
         body { font-family: 'Segoe UI', sans-serif; background-color: #f4f4f4; padding: 10px; display: flex; flex-direction: column; align-items: center; margin: 0; }
         .titulo-site { font-size: clamp(1.5rem, 5vw, 2.5rem); margin: 20px 0; text-align: center; }
@@ -21,19 +21,58 @@
             max-width: 850px; 
         }
 
-        h2 { color: var(--primary); text-align: center; margin-bottom: 25px; border-bottom: 2px solid var(--primary); padding-bottom: 10px; text-transform: uppercase; }
+        h2 { color: var(--primary); text-align: center; margin-bottom: 20px; border-bottom: 2px solid var(--primary); padding-bottom: 10px; text-transform: uppercase; }
         
+        /* ÁREA DE UPLOAD DO XML */
+        .xml-box {
+            border: 2px dashed #999;
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+            margin-bottom: 20px;
+            transition: border-color 0.2s, background 0.2s;
+        }
+        .xml-box:hover { border-color: #000; background: #f1f3f5; }
+        .xml-label {
+            display: inline-block;
+            background: #000;
+            color: #fff;
+            padding: 10px 18px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 14px;
+            cursor: pointer;
+            margin-top: 8px;
+        }
+        .xml-info { font-size: 13px; color: #555; margin: 0; }
+        #xml-status { font-size: 13px; font-weight: bold; margin-top: 8px; color: #333; }
+
+        /* ALERTA DE CONFERÊNCIA DA NF-E */
+        .auditoria-nfe {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 15px;
+            display: none;
+            border: 2px solid transparent;
+        }
+        .auditoria-ok { background: #e6f4ea; border-color: var(--success); color: #137333; }
+        .auditoria-erro { background: #fce8e6; border-color: var(--danger); color: #c5221f; }
+        .auditoria-aviso { background: #fef7e0; border-color: var(--warning); color: #b06000; }
+
         .item-linha { display: flex; gap: 8px; margin-bottom: 12px; align-items: flex-end; background: #fff; padding: 15px; border-radius: 8px; border: 1px solid var(--border); flex-wrap: wrap; }
-        .col-prod { flex: 2; min-width: 200px; }
+        .col-prod { flex: 2; min-width: 220px; }
         .col-med { width: 70px; }
         label { font-size: 11px; font-weight: bold; display: block; margin-bottom: 4px; }
         select, input { padding: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; width: 100%; }
 
+        .tag-nfe-item { font-size: 11px; color: #666; width: 100%; margin-bottom: 4px; font-style: italic; }
+
         .btn-remover { background: var(--danger); color: white; border: none; font-weight: bold; cursor: pointer; padding: 10px; border-radius: 6px; }
-        .btn-adicionar { background: var(--success); color: white; border: none; padding: 15px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; margin: 20px 0; width: 100%; }
+        .btn-adicionar { background: var(--success); color: white; border: none; padding: 15px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; margin: 15px 0; width: 100%; }
         .btn-calcular { width: 100%; padding: 18px; background: var(--primary); color: white; border: none; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; }
 
-        /* AJUSTE NO LAYOUT DO RESULTADO */
         .resultado { 
             margin-top: 25px; 
             padding: 15px; 
@@ -41,14 +80,15 @@
             border-radius: 10px; 
             display: none; 
             border: 1px solid #d2e3fc; 
-            width: 100%; /* Ocupa 100% do container pai */
+            width: 100%;
         }
 
         .res-resumo { font-size: 18px; font-weight: bold; margin-bottom: 15px; text-align: center; background: #eee; padding: 15px; border-radius: 8px; border: 2px solid #000; line-height: 1.4; }
         
         .cf-linha { display: flex; gap: 10px; border-bottom: 1px solid #eee; padding: 10px 0; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-        .cf-item { flex: 1; min-width: 70px; font-size: 11px; }
+        .cf-item { flex: 1; min-width: 65px; font-size: 11px; }
         .cf-item b { display: block; font-size: 14px; color: #333; }
+        .cf-desc { width: 100%; font-size: 11px; color: #555; font-weight: bold; margin-bottom: -4px; }
         .tag-v { color: #888; font-weight: bold; min-width: 25px; }
 
         @media (max-width: 480px) {
@@ -63,14 +103,25 @@
     <h1 class="titulo-site">Pv Company/Estanfort</h1>
 
 <div class="container">
-    <h2>Cotação</h2>
+    <h2>Cotação & Conferência NF-e</h2>
+
+    <!-- BLOCO DE LEITURA DE XML -->
+    <div class="xml-box">
+        <p class="xml-info">Importe o <strong>XML da Nota Fiscal</strong> para preencher os itens e conferir os volumes:</p>
+        <label for="input-xml" class="xml-label">📄 SELECIONAR ARQUIVO XML</label>
+        <input type="file" id="input-xml" accept=".xml" style="display: none;" onchange="lerXML(event)">
+        <div id="xml-status"></div>
+    </div>
+
     <div id="lista-itens"></div>
-    <button class="btn-adicionar" onclick="adicionarLinha()">+ Adicionar Produto</button>
-    <button class="btn-calcular" onclick="calcularTudo()">GERAR TOTAIS</button>
+    <button class="btn-adicionar" onclick="adicionarLinha()">+ Adicionar Produto Manualmente</button>
+    <button class="btn-calcular" onclick="calcularTudo()">GERAR TOTAIS E CONFERIR</button>
 
     <div id="box-resultado" class="resultado">
+        <div id="box-auditoria" class="auditoria-nfe"></div>
+
         <div class="res-resumo">
-            VOLUMES TOTAIS: <span id="res-vol" style="color: var(--success);">0</span> | 
+            VOLUMES CALCULADOS: <span id="res-vol" style="color: var(--success);">0</span> | 
             PESO TOTAL: <span id="res-peso" style="color: var(--danger);">0</span> KG
         </div>
         
@@ -83,11 +134,16 @@
     const PADROES = {
         estante_l: { p: 10, a: 30, l: 90, c: 20 },
         estante_p: { p: 25, a: 40, l: 90, c: 20 },
-        coluna_avulsa: { p: 10, a: 5, l: 10, c: 200 }, 
+        coluna_avulsa: { p: 10, a: 5, l: 10, c: 200 },
+        coluna_ref: { p: 12, a: 5, l: 10, c: 300 },
+        coluna_expedicao: { p: 10, a: 5, l: 10, c: 200 },
         prateleira: { p: 7, a: 10, l: 5, c: 200 },    
-        bandeja: { p: 10, a: 30, l: 60, c: 20 },      
+        bandeja: { p: 10, a: 30, l: 60, c: 20 },
+        bandeja_mdf: { p: 13, a: 30, l: 60, c: 20 },
         mdf: { p: 13, a: 2, l: 60, c: 180 }
     };
+
+    let nfeImportada = null;
 
     function atualizarMedidas(select) {
         const linha = select.closest('.item-linha');
@@ -95,37 +151,174 @@
         linha.querySelector('.val-a').value = d.a;
         linha.querySelector('.val-l').value = d.l;
         linha.querySelector('.val-c').value = d.c;
+
+        if (select.value === 'coluna_expedicao' && !linha.dataset.fromXml) {
+            linha.querySelector('.val-q').value = 2;
+        }
     }
 
-    function adicionarLinha() {
+    function adicionarLinha(dadosIniciais = null) {
         const container = document.getElementById('lista-itens');
         const div = document.createElement('div');
         div.className = 'item-linha';
-        const inicial = PADROES.estante_l;
+        if (dadosIniciais) div.dataset.fromXml = "true";
+
+        const tipoSelecionado = dadosIniciais ? dadosIniciais.tipo : 'estante_l';
+        const d = PADROES[tipoSelecionado];
+        const qtd = dadosIniciais ? dadosIniciais.qtd : 1;
+        const alt = dadosIniciais && dadosIniciais.a ? dadosIniciais.a : d.a;
+        const larg = dadosIniciais && dadosIniciais.l ? dadosIniciais.l : d.l;
+        const comp = dadosIniciais && dadosIniciais.c ? dadosIniciais.c : d.c;
+        const descNota = dadosIniciais && dadosIniciais.descOriginal 
+            ? `<div class="tag-nfe-item">Item da NF-e: <strong>${dadosIniciais.descOriginal}</strong></div>` 
+            : '';
 
         div.innerHTML = `
+            ${descNota}
             <div class="col-prod"><label>Produto</label>
                 <select class="prod-tipo" onchange="atualizarMedidas(this)">
-                    <option value="estante_l">Estante LINHA LEVE #26 (até 20 col/vol)</option>
-                    <option value="estante_p">Estante LINHA PESADA #22 (até 10 col/vol)</option>
-                    <option value="coluna_avulsa">COLUNA (Montante + Travessa)</option>
-                    <option value="prateleira">PRATELEIRA (Par de Longarina)</option>
-                    <option value="bandeja">BANDEJAS DE AÇO</option>
-                    <option value="mdf">MDF Inteiriço</option>
+                    <option value="estante_l" ${tipoSelecionado === 'estante_l' ? 'selected' : ''}>Estante LINHA LEVE #26 (até 20 col/vol)</option>
+                    <option value="estante_p" ${tipoSelecionado === 'estante_p' ? 'selected' : ''}>Estante LINHA PESADA #22 (até 10 col/vol)</option>
+                    <option value="coluna_avulsa" ${tipoSelecionado === 'coluna_avulsa' ? 'selected' : ''}>COLUNA (Montante + Travessa)</option>
+                    <option value="coluna_ref" ${tipoSelecionado === 'coluna_ref' ? 'selected' : ''}>COLUNA REF / REFORÇADA (>2,5m +1 travessa a cada 12)</option>
+                    <option value="coluna_expedicao" ${tipoSelecionado === 'coluna_expedicao' ? 'selected' : ''}>COLUNA EXPEDIÇÃO (2 cols = 2m + 1m + 60cm + 2 trav.)</option>
+                    <option value="prateleira" ${tipoSelecionado === 'prateleira' ? 'selected' : ''}>PRATELEIRA (Par de Longarina)</option>
+                    <option value="bandeja" ${tipoSelecionado === 'bandeja' ? 'selected' : ''}>BANDEJAS DE AÇO (até 6 un/vol)</option>
+                    <option value="bandeja_mdf" ${tipoSelecionado === 'bandeja_mdf' ? 'selected' : ''}>BANDEJA DE MDF (até 6 un/vol)</option>
+                    <option value="mdf" ${tipoSelecionado === 'mdf' ? 'selected' : ''}>MDF Inteiriço</option>
                 </select>
             </div>
-            <div class="col-med" style="width: 60px;"><label>Qtd</label><input type="number" class="val-q" value="1" min="1"></div>
-            <div class="col-med"><label>Alt(cm)</label><input type="number" class="val-a" value="${inicial.a}"></div>
-            <div class="col-med"><label>Larg(cm)</label><input type="number" class="val-l" value="${inicial.l}"></div>
-            <div class="col-med"><label>Comp(cm)</label><input type="number" class="val-c" value="${inicial.c}"></div>
+            <div class="col-med" style="width: 60px;"><label>Qtd</label><input type="number" class="val-q" value="${qtd}" min="1"></div>
+            <div class="col-med"><label>Alt(cm)</label><input type="number" class="val-a" value="${alt}"></div>
+            <div class="col-med"><label>Larg(cm)</label><input type="number" class="val-l" value="${larg}"></div>
+            <div class="col-med"><label>Comp(cm)</label><input type="number" class="val-c" value="${comp}"></div>
             <button class="btn-remover" onclick="this.parentElement.remove()">✕</button>
         `;
         container.appendChild(div);
     }
 
-    function renderLinhaCF(id, qtd, peso, a, l, c) {
+    function classificarProdutoXML(descricao) {
+        const texto = descricao.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        let tipo = 'estante_l';
+        let a = null, l = null, c = null;
+
+        if (texto.includes('BANDEJA') && texto.includes('MDF')) {
+            tipo = 'bandeja_mdf';
+        } else if (texto.includes('MDF')) {
+            tipo = 'mdf';
+            if (texto.includes('80X180') || texto.includes('80 X 180')) { l = 80; c = 180; }
+            else if (texto.includes('60X180') || texto.includes('60 X 180')) { l = 60; c = 180; }
+        } else if (texto.includes('ESTANTE')) {
+            if (texto.includes('PESAD') || texto.includes('#22') || texto.includes('CHAPA 22') || texto.includes('CH 22')) {
+                tipo = 'estante_p';
+                if (texto.includes('60CM') || texto.includes('X60') || texto.includes('X 60')) a = 60;
+                else if (texto.includes('30CM') || texto.includes('X30') || texto.includes('X 30')) a = 30;
+            } else {
+                tipo = 'estante_l';
+                if (texto.includes('40CM') || texto.includes('X40') || texto.includes('X 40')) a = 40;
+            }
+        } else if (texto.includes('COLUNA') || texto.includes('MONTANTE')) {
+            const matchComp = texto.match(/\b(200|240|250|260|280|300|350|400|450|500|600)\b/);
+            if (matchComp) c = parseInt(matchComp[1]);
+
+            if (texto.includes('EXPEDICAO')) {
+                tipo = 'coluna_expedicao';
+            } else if (texto.includes('REFORCAD') || /\bREF\b/.test(texto) || (c && c > 250)) {
+                tipo = 'coluna_ref';
+            } else {
+                tipo = 'coluna_avulsa';
+            }
+        } else if (texto.includes('LONGARINA') || texto.includes('PRATELEIRA')) {
+            tipo = 'prateleira';
+            const matchComp = texto.match(/\b(120|150|180|200|220|240)\b/);
+            if (matchComp) c = parseInt(matchComp[1]);
+        } else if (texto.includes('BANDEJA')) {
+            tipo = 'bandeja';
+        }
+
+        return { tipo, a, l, c };
+    }
+
+    function lerXML(event) {
+        const arquivo = event.target.files[0];
+        if (!arquivo) return;
+
+        const leitor = new FileReader();
+        leitor.onload = function(e) {
+            try {
+                const parser = new DOMParser();
+                const xmlDoc = parser.parseFromString(e.target.result, "text/xml");
+
+                if (xmlDoc.getElementsByTagName("parsererror").length > 0) {
+                    alert("Arquivo XML inválido ou corrompido.");
+                    return;
+                }
+
+                const nNFNode = xmlDoc.getElementsByTagName("nNF")[0];
+                const numeroNF = nNFNode ? nNFNode.textContent : "Não identificado";
+
+                const qVolNodes = xmlDoc.getElementsByTagName("qVol");
+                let volumesDeclaradosNF = 0;
+                let temTagVol = false;
+                for (let i = 0; i < qVolNodes.length; i++) {
+                    volumesDeclaradosNF += parseInt(qVolNodes[i].textContent) || 0;
+                    temTagVol = true;
+                }
+
+                const pesoBNodes = xmlDoc.getElementsByTagName("pesoB");
+                let pesoDeclaradoNF = 0;
+                for (let i = 0; i < pesoBNodes.length; i++) {
+                    pesoDeclaradoNF += parseFloat(pesoBNodes[i].textContent) || 0;
+                }
+
+                const itensXML = xmlDoc.getElementsByTagName("det");
+                if (itensXML.length === 0) {
+                    alert("Nenhum produto encontrado neste XML.");
+                    return;
+                }
+
+                document.getElementById('lista-itens').innerHTML = "";
+
+                for (let i = 0; i < itensXML.length; i++) {
+                    const xProd = itensXML[i].getElementsByTagName("xProd")[0]?.textContent || "Produto sem nome";
+                    const qComRaw = itensXML[i].getElementsByTagName("qCom")[0]?.textContent || "1";
+                    const qtd = Math.round(parseFloat(qComRaw)) || 1;
+
+                    const classificado = classificarProdutoXML(xProd);
+                    
+                    adicionarLinha({
+                        tipo: classificado.tipo,
+                        qtd: qtd,
+                        a: classificado.a,
+                        l: classificado.l,
+                        c: classificado.c,
+                        descOriginal: `${xProd} (Qtd NF: ${qtd})`
+                    });
+                }
+
+                nfeImportada = {
+                    numero: numeroNF,
+                    volumes: temTagVol ? volumesDeclaradosNF : null,
+                    peso: pesoDeclaradoNF
+                };
+
+                document.getElementById('xml-status').innerHTML = 
+                    `✅ NF-e <strong>#${numeroNF}</strong> carregada (${itensXML.length} item(ns)). Confira os tipos selecionados abaixo.`;
+
+                calcularTudo();
+
+            } catch (erro) {
+                alert("Erro ao processar o XML: " + erro.message);
+            }
+        };
+        leitor.readAsText(arquivo);
+    }
+
+    function renderLinhaCF(id, qtd, peso, a, l, c, etiqueta = "") {
+        const descHtml = etiqueta ? `<div class="cf-desc">${etiqueta}</div>` : "";
         return `
             <div class="cf-linha">
+                ${descHtml}
                 <span class="tag-v">#${id}</span>
                 <div class="cf-item"><label>Qtd</label><b>${qtd}</b></div>
                 <div class="cf-item"><label>Peso (kg)</label><b>${peso}</b></div>
@@ -147,38 +340,117 @@
             const qtd = parseInt(linha.querySelector('.val-q').value) || 0;
             const a = linha.querySelector('.val-a').value;
             const l = linha.querySelector('.val-l').value;
-            let c = parseInt(linha.querySelector('.val-c').value);
+            let c = parseInt(linha.querySelector('.val-c').value) || 0;
 
             if (qtd > 0) {
                 if (tipo === "coluna_avulsa") {
-                    listaCF.innerHTML += renderLinhaCF(idVol++, qtd, (qtd * 10), a, l, c);
-                    listaCF.innerHTML += renderLinhaCF(idVol++, qtd, (qtd * 5), 14, 8, 91);
-                    totalPeso += (qtd * 15); totalVols += (qtd * 2);
+                    listaCF.innerHTML += renderLinhaCF(idVol++, qtd, (qtd * 10), a, l, c, "Montante");
+                    listaCF.innerHTML += renderLinhaCF(idVol++, qtd, (qtd * 5), 14, 8, 91, "Travessa");
+                    totalPeso += (qtd * 15); 
+                    totalVols += (qtd * 2);
+
+                } else if (tipo === "coluna_ref") {
+                    let travessasExtras = c > 250 ? Math.ceil(qtd / 12) : 0;
+                    let qtdTravessas = qtd + travessasExtras;
+                    let pCol = PADROES.coluna_ref.p;
+
+                    listaCF.innerHTML += renderLinhaCF(idVol++, qtd, (qtd * pCol), a, l, c, "Montante Reforçado");
+                    listaCF.innerHTML += renderLinhaCF(
+                        idVol++, 
+                        qtdTravessas, 
+                        (qtdTravessas * 5), 
+                        14, 8, 91, 
+                        travessasExtras > 0 ? `Travessa (${qtd} base + ${travessasExtras} extra > 2,5m)` : "Travessa"
+                    );
+                    totalPeso += (qtd * pCol) + (qtdTravessas * 5);
+                    totalVols += (qtd + qtdTravessas);
+
+                } else if (tipo === "coluna_expedicao") {
+                    let conjuntos = Math.ceil(qtd / 2);
+                    let q2m = conjuntos * 1;
+                    let q1m = conjuntos * 1;
+                    let q60cm = conjuntos * 1;
+                    let qTrav = conjuntos * 2;
+
+                    listaCF.innerHTML += renderLinhaCF(idVol++, q2m, (q2m * 10), a, l, 200, "Coluna Expedição (2m)");
+                    listaCF.innerHTML += renderLinhaCF(idVol++, q1m, (q1m * 5), a, l, 100, "Coluna Expedição (1m)");
+                    listaCF.innerHTML += renderLinhaCF(idVol++, q60cm, (q60cm * 3), a, l, 60, "Coluna Expedição (60cm)");
+                    listaCF.innerHTML += renderLinhaCF(idVol++, qTrav, (qTrav * 5), 14, 8, 91, "Travessa (Coluna Expedição)");
+
+                    totalPeso += (q2m * 10) + (q1m * 5) + (q60cm * 3) + (qTrav * 5);
+                    totalVols += (q2m + q1m + q60cm + qTrav);
+
                 } else if (tipo === "prateleira") {
-                    listaCF.innerHTML += renderLinhaCF(idVol++, qtd, (qtd * 7), a, l, c + 20); 
-                    totalPeso += (qtd * 7); totalVols += qtd;
+                    listaCF.innerHTML += renderLinhaCF(idVol++, qtd, (qtd * 7), a, l, c + 20, "Longarina (+20cm)"); 
+                    totalPeso += (qtd * 7); 
+                    totalVols += qtd;
+
                 } else if (tipo === "bandeja") {
+                    // Até 6 bandejas de aço = 1 volume
                     let vols = Math.ceil(qtd / 6);
-                    listaCF.innerHTML += renderLinhaCF(idVol++, vols, (vols * 10), a, l, c);
-                    totalPeso += (vols * 10); totalVols += vols;
+                    listaCF.innerHTML += renderLinhaCF(idVol++, vols, (vols * 10), a, l, c, `Bandejas de Aço (${qtd} un -> ${vols} vol)`);
+                    totalPeso += (vols * 10); 
+                    totalVols += vols;
+
+                } else if (tipo === "bandeja_mdf") {
+                    // Até 6 bandejas de MDF = 1 volume
+                    let vols = Math.ceil(qtd / 6);
+                    listaCF.innerHTML += renderLinhaCF(idVol++, vols, (vols * 13), a, l, c, `Bandejas de MDF (${qtd} un -> ${vols} vol)`);
+                    totalPeso += (vols * 13); 
+                    totalVols += vols;
+
                 } else if (tipo === "estante_l" || tipo === "estante_p") {
                     let colPacote = (tipo === "estante_l") ? 20 : 10;
                     let pCol = (tipo === "estante_l") ? 5 : 10;
                     let pBand = (tipo === "estante_l") ? 5 : 15;
                     let volsCol = Math.ceil((qtd * 4) / colPacote);
-                    listaCF.innerHTML += renderLinhaCF(idVol++, volsCol, (volsCol * pCol), a, l, c); 
-                    listaCF.innerHTML += renderLinhaCF(idVol++, qtd, (qtd * pBand), a, l, c); 
+                    listaCF.innerHTML += renderLinhaCF(idVol++, volsCol, (volsCol * pCol), a, l, c, "Colunas Estante"); 
+                    listaCF.innerHTML += renderLinhaCF(idVol++, qtd, (qtd * pBand), a, l, c, "Bandejas Estante"); 
                     totalPeso += (volsCol * pCol) + (qtd * pBand);
                     totalVols += (volsCol + qtd);
-                } else {
-                    listaCF.innerHTML += renderLinhaCF(idVol++, qtd, (qtd * 13), a, l, c);
-                    totalPeso += (qtd * 13); totalVols += qtd;
+
+                } else if (tipo === "mdf") {
+                    // MDF Inteiriço: 1 unidade = 1 volume (mantido como antes)
+                    listaCF.innerHTML += renderLinhaCF(idVol++, qtd, (qtd * 13), a, l, c, "MDF Inteiriço");
+                    totalPeso += (qtd * 13); 
+                    totalVols += qtd;
                 }
             }
         });
 
         document.getElementById('res-vol').innerText = totalVols;
         document.getElementById('res-peso').innerText = totalPeso.toFixed(2).replace('.', ',');
+
+        const boxAuditoria = document.getElementById('box-auditoria');
+        if (nfeImportada) {
+            boxAuditoria.style.display = 'block';
+            boxAuditoria.className = 'auditoria-nfe';
+
+            if (nfeImportada.volumes === null || nfeImportada.volumes === 0) {
+                boxAuditoria.classList.add('auditoria-aviso');
+                boxAuditoria.innerHTML = `
+                    ⚠️ <strong>ATENÇÃO (NF-e #${nfeImportada.numero}):</strong> O XML não possui quantidade de volumes preenchida no campo de transporte. 
+                    O correto a declarar é <strong>${totalVols} volume(s)</strong>.
+                `;
+            } else if (nfeImportada.volumes === totalVols) {
+                boxAuditoria.classList.add('auditoria-ok');
+                boxAuditoria.innerHTML = `
+                    ✅ <strong>VOLUME DA NF-e #${nfeImportada.numero} ESTÁ CORRETO!</strong><br>
+                    Declarado na Nota: <strong>${nfeImportada.volumes} vol(s)</strong> | Calculado pelo Sistema: <strong>${totalVols} vol(s)</strong>.
+                `;
+            } else {
+                const diff = totalVols - nfeImportada.volumes;
+                const acao = diff > 0 ? `faltam ${diff}` : `sobram ${Math.abs(diff)}`;
+                boxAuditoria.classList.add('auditoria-erro');
+                boxAuditoria.innerHTML = `
+                    ❌ <strong>DIVERGÊNCIA DE VOLUMES NA NF-e #${nfeImportada.numero}!</strong><br>
+                    Declarado na Nota: <strong>${nfeImportada.volumes} vol(s)</strong> | Correto pela regra: <strong>${totalVols} vol(s)</strong> (${acao} volume(s) na nota).
+                `;
+            }
+        } else {
+            boxAuditoria.style.display = 'none';
+        }
+
         document.getElementById('box-resultado').style.display = 'block';
         window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
     }
